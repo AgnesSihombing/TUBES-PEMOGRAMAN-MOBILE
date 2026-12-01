@@ -1,0 +1,57 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function login() {
+      return request.auth != null;
+    }
+
+    function admin() {
+      return login()
+        && exists(/databases/$(database)/documents/pengguna/$(request.auth.uid))
+        && get(/databases/$(database)/documents/pengguna/$(request.auth.uid)).data.peran == 'Admin';
+    }
+
+    match /pengguna/{uid} {
+      allow read: if login() && (request.auth.uid == uid || admin());
+
+      allow create: if login()
+        && request.auth.uid == uid
+        && request.resource.data.id == uid
+        && request.resource.data.peran in ['Mahasiswa', 'Dosen', 'Staff']
+        && request.resource.data.aktif == true;
+
+      allow update: if login() && (
+        (request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['nama', 'nomorId', 'fotoId', 'terakhirMasuk']))
+        || admin()
+      );
+
+      allow delete: if admin();
+    }
+
+    match /laporan/{id} {
+      allow read: if login() && (resource.data.idPelapor == request.auth.uid || admin());
+
+      allow create: if login()
+        && request.resource.data.idPelapor == request.auth.uid
+        && request.resource.data.status == 'MenungguVerifikasi';
+
+      allow update: if admin();
+      allow delete: if admin();
+    }
+
+    match /foto/{id} {
+      allow read: if login();
+
+      allow create: if login()
+        && request.resource.data.pemilik == request.auth.uid
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 950000;
+
+      allow update: if false;
+      allow delete: if login() && (resource.data.pemilik == request.auth.uid || admin());
+    }
+  }
+}
