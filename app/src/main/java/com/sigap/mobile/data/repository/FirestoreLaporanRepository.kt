@@ -61,7 +61,7 @@ class FirestoreLaporanRepository(
     }
 }
 
-// Pengganti await() supaya tidak perlu menambah dependency di Gradle.
+// Pengganti await() biar tidak perlu menambah dependency di Gradle.
 private suspend fun <T> Task<T>.await(): T = suspendCoroutine { cont ->
     addOnSuccessListener { cont.resume(it) }
     addOnFailureListener { cont.resumeWithException(it) }

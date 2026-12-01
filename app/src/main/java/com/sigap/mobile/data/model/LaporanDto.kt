@@ -1,7 +1,7 @@
 package com.sigap.mobile.data.model
 
-// Status disimpan sebagai nama enum LaporanStatus, misalnya "MenungguVerifikasi".
-// Semua field punya nilai default supaya Firestore bisa membaca ke class ini.
+// Status disimpan sebagai nama enum LaporanStatus.
+// Semua field punya nilai default biar Firestore bisa membaca ke class ini.
 data class LaporanDto(
     val id: String = "",
     val judul: String = "",
