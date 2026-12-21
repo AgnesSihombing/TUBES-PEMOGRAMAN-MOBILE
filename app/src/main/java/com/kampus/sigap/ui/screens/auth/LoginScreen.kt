@@ -16,26 +16,34 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kampus.sigap.R
+import com.sigap.mobile.R
+import com.sigap.mobile.data.Preferensi
+import com.kampus.sigap.ui.components.SigapGoogleButton
+import com.kampus.sigap.ui.components.SigapLoadingDialog
+import com.kampus.sigap.ui.components.SigapOrDivider
 import com.kampus.sigap.ui.components.SigapPrimaryButton
 import com.kampus.sigap.ui.components.SigapTextField
 import com.kampus.sigap.ui.theme.*
 
 @Composable
 fun LoginScreen(
-    onLogin: () -> Unit,
+    onLogin: (email: String, password: String) -> Unit,
     onForgotPassword: () -> Unit,
-    onRegister: () -> Unit
+    onRegister: () -> Unit,
+    onGoogle: () -> Unit = {},
+    isLoading: Boolean = false,
+    errorMessage: String? = null
 ) {
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
-    var rememberMe by rememberSaveable { mutableStateOf(false) }
+    var rememberMe by rememberSaveable { mutableStateOf(Preferensi.ingatSaya) }
     val canLogin = email.isNotBlank() && password.isNotBlank()
 
     Scaffold(containerColor = SigapBackground) { padding ->
@@ -55,15 +63,13 @@ fun LoginScreen(
                     modifier = Modifier.width(200.dp)
                 )
                 Spacer(Modifier.height(40.dp))
-                Text("Masuk ke Akunmu", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = SigapText)
-                Spacer(Modifier.height(20.dp))
                 Text(
-                    "Gunakan email kampus untuk mengakses SIGAP.",
-                    fontSize = 16.sp,
-                    color = SigapText,
-                    modifier = Modifier.fillMaxWidth()
+                    "Masuk ke Akunmu",
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = SigapText
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(28.dp))
                 SigapTextField(
                     value = email,
                     onValueChange = { email = it },
@@ -83,7 +89,7 @@ fun LoginScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = rememberMe,
-                        onCheckedChange = { rememberMe = it },
+                        onCheckedChange = { rememberMe = it; Preferensi.ingatSaya = it },
                         colors = CheckboxDefaults.colors(checkedColor = SigapPrimary)
                     )
                     Text(
@@ -91,7 +97,7 @@ fun LoginScreen(
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = SigapText,
-                        modifier = Modifier.clickable { rememberMe = !rememberMe }
+                        modifier = Modifier.clickable { rememberMe = !rememberMe; Preferensi.ingatSaya = rememberMe }
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
@@ -103,7 +109,27 @@ fun LoginScreen(
                     )
                 }
                 Spacer(Modifier.height(16.dp))
-                SigapPrimaryButton("Masuk", onLogin, Modifier.fillMaxWidth(), enabled = canLogin)
+
+                errorMessage?.let {
+                    Text(it, fontSize = 14.sp, color = Color.Red)
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                SigapPrimaryButton(
+                    "Masuk",
+                    { onLogin(email.trim(), password) },
+                    Modifier.fillMaxWidth(),
+                    enabled = canLogin && !isLoading
+                )
+                Spacer(Modifier.height(16.dp))
+                SigapOrDivider()
+                Spacer(Modifier.height(16.dp))
+                SigapGoogleButton(
+                    "Masuk dengan Google",
+                    onGoogle,
+                    Modifier.fillMaxWidth(),
+                    enabled = !isLoading
+                )
                 Spacer(Modifier.height(96.dp))
             }
             Row(
@@ -121,10 +147,12 @@ fun LoginScreen(
             }
         }
     }
+
+    SigapLoadingDialog(tampil = isLoading, judul = "Sedang masuk...")
 }
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun LoginScreenPreview() {
-    SigapTheme { LoginScreen({}, {}, {}) }
+    SigapTheme { LoginScreen({ _, _ -> }, {}, {}) }
 }

@@ -6,10 +6,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.automirrored.outlined.FactCheck
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,7 +20,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kampus.sigap.R
+import com.sigap.mobile.R
+
 import com.kampus.sigap.ui.components.SigapTopBar
 import com.kampus.sigap.ui.theme.*
 
@@ -52,14 +53,15 @@ fun AboutScreen(onBack: () -> Unit, onTerms: () -> Unit, onPrivacy: () -> Unit) 
             Text("Versi 1.0.0", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = SigapText)
             Spacer(Modifier.height(20.dp))
             Text(
-                "Aplikasi untuk mempermudah pelaporan, pemantauan, dan penanganan gangguan atau kerusakan sarana dan prasarana di lingkungan kampus.",
+                "Aplikasi untuk mempermudah pelaporan, pemantauan, dan penanganan gangguan " +
+                        "atau kerusakan sarana dan prasarana di lingkungan kampus.",
                 fontSize = 17.sp,
                 color = SigapText,
                 textAlign = TextAlign.Center,
                 lineHeight = 26.sp
             )
             Spacer(Modifier.height(28.dp))
-            AboutMenuItem(Icons.Outlined.FactCheck, "Syarat & Ketentuan", onTerms)
+            AboutMenuItem(Icons.AutoMirrored.Outlined.FactCheck, "Syarat & Ketentuan", onTerms)
             Spacer(Modifier.height(12.dp))
             AboutMenuItem(Icons.Outlined.VerifiedUser, "Kebijakan Privasi", onPrivacy)
         }

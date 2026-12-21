@@ -20,7 +20,11 @@ fun rememberUriBitmap(uri: Uri?): ImageBitmap? {
         } else {
             runCatching {
                 val resolver = context.contentResolver
-                val options = BitmapFactory.Options().apply { inSampleSize = 4 }
+                val ukuran = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, ukuran) }
+                var sample = 1
+                while (maxOf(ukuran.outWidth, ukuran.outHeight) / (sample * 2) >= 1280) sample *= 2
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
                 val bitmap = resolver.openInputStream(uri)?.use {
                     BitmapFactory.decodeStream(it, null, options)
                 }

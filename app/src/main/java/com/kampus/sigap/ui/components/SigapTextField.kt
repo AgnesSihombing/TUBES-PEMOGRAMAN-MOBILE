@@ -44,7 +44,8 @@ fun SigapTextField(
             {
                 IconButton(onClick = { visible = !visible }) {
                     Icon(
-                        if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                        // Mata terbuka = kata sandi terlihat, mata dicoret = kata sandi tersembunyi
+                        if (visible) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                         contentDescription = null,
                         tint = SigapText
                     )

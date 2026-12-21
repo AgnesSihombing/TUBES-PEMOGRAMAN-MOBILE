@@ -1,245 +1,347 @@
 package com.sigap.mobile.ui.admin.dashboard
 
+import com.kampus.sigap.ui.components.SigapKonfirmasiDialog
+
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.CancelPresentation
+import androidx.compose.material.icons.outlined.HourglassTop
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.sigap.mobile.ui.components.AdminBottomBar
-import com.sigap.mobile.ui.components.AdminTab
-import com.sigap.mobile.ui.theme.*
+import com.kampus.sigap.ui.components.SigapDropdown
+import com.kampus.sigap.ui.theme.*
+import com.sigap.mobile.R
+import com.sigap.mobile.data.AdminData
+import com.sigap.mobile.data.model.Laporan
+import com.sigap.mobile.data.model.LaporanStatus
+import com.sigap.mobile.ui.admin.AdminBottomBar
+import com.sigap.mobile.ui.admin.AdminTab
+import com.sigap.mobile.ui.admin.waktuLalu
+import java.util.Calendar
 
-// Model data sederhana untuk satu status laporan
-private data class StatusItem(val label: String, val count: Int, val color: Color)
+private val Kuning = Color(0xFFFFD166)
+private val Biru = Color(0xFF6CB8E6)
+private val Hijau = Color(0xFF6CCB7E)
+private val Merah = Color(0xFFF08A8A)
+private val Abu = Color(0xFFCBD5DC)
+
+private val PilihanPeriode = listOf("7 Hari Terakhir", "30 Hari Terakhir", "Semua Waktu")
 
 @Composable
 fun DashboardScreen(
-    onTabSelected: (AdminTab) -> Unit = {}
+    onTabSelected: (AdminTab) -> Unit,
+    onLaporanClick: (String) -> Unit,
+    onLihatSemuaMenunggu: () -> Unit,
+    onKeluar: () -> Unit
 ) {
-    // Data dummy. Nanti diganti data dari Firebase lewat ViewModel.
-    val statuses = listOf(
-        StatusItem("Menunggu Verifikasi", 2, StatusMenungguFg),
-        StatusItem("Diproses", 4, StatusDiprosesFg),
-        StatusItem("Selesai", 3, StatusSelesaiFg),
-        StatusItem("Ditolak", 1, StatusDitolakFg)
-    )
-    val trend = listOf(
-        "SEN" to 2, "SEL" to 3, "RAB" to 5, "KAM" to 5,
-        "JUM" to 1, "SAB" to 0, "MIN" to 0
-    )
+    val semua = AdminData.laporan
+    var periode by rememberSaveable { mutableStateOf(PilihanPeriode[0]) }
+    var tanyaKeluar by remember { mutableStateOf(false) }
 
-    // Scaffold = kerangka layar: konten di tengah, bottom bar di bawah
+    fun jumlah(s: LaporanStatus) = semua.count { it.status == s }
+    val menunggu = semua.filter { it.status == LaporanStatus.MenungguVerifikasi }
+
+    if (tanyaKeluar) {
+        SigapKonfirmasiDialog(
+            judul = "Keluar dari akun?",
+            isi = "Kamu perlu masuk lagi untuk menggunakan SIGAP.",
+            teksYa = "Keluar",
+            onYa = { tanyaKeluar = false; onKeluar() },
+            onTutup = { tanyaKeluar = false },
+            berbahaya = true
+        )
+    }
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        bottomBar = { AdminBottomBar(selected = AdminTab.Beranda, onSelect = onTabSelected) }
-    ) { innerPadding ->
+        containerColor = SigapBackground,
+        bottomBar = { AdminBottomBar(AdminTab.Beranda, onTabSelected) }
+    ) { padding ->
         Column(
-            modifier = Modifier
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState()) // layar bisa di-scroll
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
-            Text("Halo, Admin 👋", fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Halo, Admin 👋", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = SigapText, modifier = Modifier.weight(1f))
+                Image(painterResource(R.drawable.logo_sigap_hijau), "Logo SIGAP", Modifier.height(24.dp))
+            }
+            Spacer(Modifier.height(16.dp))
 
-            TotalCard(total = 128)
+            Kartu {
+                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFFDDF3E4)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.AutoMirrored.Outlined.Assignment, null, tint = SigapPrimary, modifier = Modifier.size(30.dp))
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text("${semua.size}", fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = SigapText)
+                        Text("Total Laporan", fontSize = 14.sp, color = SigapText)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
 
-            // IntrinsicSize.Min membuat keempat kartu sama tinggi
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KartuStatus("Menunggu\nVerifikasi", jumlah(LaporanStatus.MenungguVerifikasi), Color(0xFFFFF0C9), Color(0xFFE08A00), Icons.Outlined.HourglassTop, Modifier.weight(1f))
+                KartuStatus("Diproses", jumlah(LaporanStatus.Diproses), Color(0xFFDDF0FD), Color(0xFF0B87D6), Icons.Outlined.Build, Modifier.weight(1f))
+                KartuStatus("Selesai", jumlah(LaporanStatus.Selesai), Color(0xFFDDF3E4), Color(0xFF2E8B57), Icons.Outlined.TaskAlt, Modifier.weight(1f))
+                KartuStatus("Ditolak", jumlah(LaporanStatus.Ditolak), Color(0xFFFDE2E3), Color(0xFFE5484D), Icons.Outlined.CancelPresentation, Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(24.dp))
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Perlu Diverifikasi (${menunggu.size})",
+                    fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = SigapText,
+                    modifier = Modifier.weight(1f)
+                )
+                if (menunggu.isNotEmpty()) {
+                    Text(
+                        "Lihat semua", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SigapPrimary,
+                        modifier = Modifier.clickable(onClick = onLihatSemuaMenunggu)
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            if (menunggu.isEmpty()) {
+                Text("Tidak ada laporan yang menunggu verifikasi.", fontSize = 14.sp, color = SigapTextMuted)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    menunggu.take(3).forEach { KartuMenunggu(it) { onLaporanClick(it.id) } }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+
+            Kartu {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Tren Laporan (7 Hari Terakhir)", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SigapText)
+                    Spacer(Modifier.height(12.dp))
+                    GrafikTren(semua)
+                }
+            }
+            Spacer(Modifier.height(28.dp))
+
+            Text("Statistik Laporan", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = SigapText)
+            Spacer(Modifier.height(12.dp))
+            SigapDropdown(periode, PilihanPeriode, { periode = it }, "Pilih periode")
+            Spacer(Modifier.height(20.dp))
+            val batas = when (periode) {
+                PilihanPeriode[0] -> System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+                PilihanPeriode[1] -> System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+                else -> 0L
+            }
+            StatistikDonat(semua.filter { it.tanggal >= batas })
+            Spacer(Modifier.height(28.dp))
+
             Row(
-                modifier = Modifier.height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.5.dp, SigapError, RoundedCornerShape(12.dp))
+                    .clickable { tanyaKeluar = true },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                StatCard(24, "Menunggu Verifikasi", StatusMenungguBg, StatusMenungguFg, Modifier.weight(1f).fillMaxHeight())
-                StatCard(36, "Diproses", StatusDiprosesBg, StatusDiprosesFg, Modifier.weight(1f).fillMaxHeight())
-                StatCard(46, "Selesai", StatusSelesaiBg, StatusSelesaiFg, Modifier.weight(1f).fillMaxHeight())
-                StatCard(7, "Ditolak", StatusDitolakBg, StatusDitolakFg, Modifier.weight(1f).fillMaxHeight())
+                Icon(Icons.AutoMirrored.Outlined.Logout, null, tint = SigapError)
+                Spacer(Modifier.width(8.dp))
+                Text("Keluar", color = SigapError, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
-
-            SigapCard {
-                Text("Tren Laporan (7 Hari Terakhir)", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Spacer(Modifier.height(16.dp))
-                TrendChart(trend)
-            }
-
-            Text("Statistik Laporan", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-
-            SigapCard {
-                PeriodDropdown("7 Hari Terakhir")
-                Spacer(Modifier.height(16.dp))
-                DonutChart(statuses)
-                Spacer(Modifier.height(16.dp))
-                StatusLegend(statuses)
-            }
-        }
-    }
-}
-
-// Wadah putih bergaris tepi, dipakai berulang di layar ini
-@Composable
-private fun SigapCard(content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Color.White, RoundedCornerShape(12.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-            .padding(16.dp),
-        content = content
-    )
-}
-
-@Composable
-private fun TotalCard(total: Int) {
-    SigapCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Outlined.Description, null, tint = MaterialTheme.colorScheme.primary)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(total.toString(), fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Total Laporan", fontSize = 12.sp, color = SigapTextSecondary)
-            }
+            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun StatCard(count: Int, label: String, bg: Color, fg: Color, modifier: Modifier = Modifier) {
+private fun Kartu(isi: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Box(
+        Modifier.fillMaxWidth().clip(shape).border(1.dp, SigapBorder, shape).background(SigapSurface)
+    ) { isi() }
+}
+
+@Composable
+private fun KartuStatus(
+    label: String,
+    jumlah: Int,
+    latar: Color,
+    warna: Color,
+    ikon: ImageVector,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(14.dp)
     Column(
-        modifier = modifier
-            .background(Color.White, RoundedCornerShape(12.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
-            .padding(vertical = 12.dp, horizontal = 4.dp),
+        modifier.clip(shape).border(1.dp, SigapBorder, shape).background(SigapSurface).padding(vertical = 12.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
-            modifier = Modifier.size(36.dp).background(bg, RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center
+        Column(
+            Modifier.clip(RoundedCornerShape(10.dp)).background(latar).padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(count.toString(), color = fg, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("$jumlah", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = warna)
+            Icon(ikon, null, tint = warna, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 10.sp, lineHeight = 12.sp, textAlign = TextAlign.Center, color = SigapTextSecondary)
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = SigapText, textAlign = TextAlign.Center, lineHeight = 13.sp)
     }
 }
 
-// Grafik batang: tinggi tiap batang dihitung dari nilai terhadap nilai tertinggi
 @Composable
-private fun TrendChart(data: List<Pair<String, Int>>) {
-    val max = (data.maxOf { it.second }).coerceAtLeast(1)
+private fun KartuMenunggu(l: Laporan, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(130.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(SigapSurface)
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        data.forEach { (day, value) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val barHeight = maxOf(2f, value.toFloat() / max * 100f)
-                Box(
-                    modifier = Modifier
-                        .width(14.dp)
-                        .height(barHeight.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primary,
-                            RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)
-                        )
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(day, fontSize = 9.sp, color = SigapTextSecondary)
+        Column(Modifier.weight(1f)) {
+            Text("#${l.id}", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = SigapText)
+            Text(l.judul, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = SigapText)
+            Text(l.lokasiSingkat, fontSize = 14.sp, color = SigapTextMuted)
+        }
+        Text(waktuLalu(l.tanggal), fontSize = 12.sp, color = SigapTextMuted)
+        Spacer(Modifier.width(8.dp))
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = SigapText)
+    }
+}
+
+@Composable
+private fun GrafikTren(semua: List<Laporan>) {
+    val namaHari = listOf("MIN", "SEN", "SEL", "RAB", "KAM", "JUM", "SAB")
+    val hari = (6 downTo 0).map { mundur ->
+        val awal = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, -mundur)
+            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        val mulai = awal.timeInMillis
+        val akhir = mulai + 24L * 60 * 60 * 1000
+        val label = namaHari[awal.get(Calendar.DAY_OF_WEEK) - 1]
+        label to semua.count { it.tanggal in mulai until akhir }
+    }
+    val maks = maxOf(2, hari.maxOf { it.second }).let { if (it % 2 == 0) it else it + 1 }
+    val gradien = Brush.verticalGradient(listOf(Color(0xFF26A096), Color(0xFF087760)))
+
+    Row {
+        Column(Modifier.height(130.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            listOf(maks, maks * 2 / 3, maks / 3, 0).forEach {
+                Text("$it", fontSize = 10.sp, color = SigapTextMuted)
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Column(Modifier.weight(1f)) {
+            Canvas(Modifier.fillMaxWidth().height(130.dp)) {
+                val lebarKolom = size.width / hari.size
+                val lebarBatang = lebarKolom * 0.45f
+                hari.forEachIndexed { i, (_, jumlah) ->
+                    val tinggi = if (jumlah == 0) 2f else size.height * jumlah / maks
+                    val x = i * lebarKolom + (lebarKolom - lebarBatang) / 2
+                    drawRoundRect(
+                        brush = if (jumlah == 0) Brush.linearGradient(listOf(Abu, Abu)) else gradien,
+                        topLeft = Offset(x, size.height - tinggi),
+                        size = Size(lebarBatang, tinggi),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Row {
+                hari.forEach { (label, _) ->
+                    Text(label, fontSize = 10.sp, color = SigapTextMuted, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                }
             }
         }
     }
 }
 
 @Composable
-private fun PeriodDropdown(selected: String) {
-    // Tampilan saja. Fungsi memilih periode ditambahkan nanti.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(selected, fontSize = 13.sp, modifier = Modifier.weight(1f))
-        Icon(Icons.Outlined.KeyboardArrowDown, contentDescription = null)
+private fun StatistikDonat(daftar: List<Laporan>) {
+    val bagian = buildList {
+        add(Triple("Menunggu Verifikasi", daftar.count { it.status == LaporanStatus.MenungguVerifikasi }, Kuning))
+        add(Triple("Diproses", daftar.count { it.status == LaporanStatus.Diproses }, Biru))
+        add(Triple("Selesai", daftar.count { it.status == LaporanStatus.Selesai }, Hijau))
+        add(Triple("Ditolak", daftar.count { it.status == LaporanStatus.Ditolak }, Merah))
+        val batal = daftar.count { it.status == LaporanStatus.Dibatalkan }
+        if (batal > 0) add(Triple("Dibatalkan", batal, Abu))
     }
-}
+    val total = bagian.sumOf { it.second }
 
-// Donut chart digambar dengan Canvas: tiap status = satu busur (arc)
-// yang sudutnya sebanding dengan jumlahnya dibanding total.
-@Composable
-private fun DonutChart(items: List<StatusItem>) {
-    val total = items.sumOf { it.count }
-    Box(
-        modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(180.dp)) {
-            val strokeWidth = 28.dp.toPx()
-            var startAngle = -90f // mulai dari atas
-            items.forEach { item ->
-                val sweep = item.count.toFloat() / total * 360f
-                drawArc(
-                    color = item.color,
-                    startAngle = startAngle,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = Offset(strokeWidth / 2, strokeWidth / 2),
-                    size = Size(size.width - strokeWidth, size.height - strokeWidth),
-                    style = Stroke(width = strokeWidth)
-                )
-                startAngle += sweep
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(210.dp)) {
+            val tebal = size.width * 0.17f
+            val gaya = Stroke(width = tebal)
+            val kotak = Size(size.width - tebal, size.height - tebal)
+            val pojok = Offset(tebal / 2, tebal / 2)
+            if (total == 0) {
+                drawArc(Abu, 0f, 360f, false, pojok, kotak, style = gaya)
+            } else {
+                var mulai = -90f
+                bagian.forEach { (_, jumlah, warna) ->
+                    val sapuan = 360f * jumlah / total
+                    drawArc(warna, mulai, sapuan, false, pojok, kotak, style = gaya)
+                    mulai += sapuan
+                }
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(total.toString(), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-            Text("Laporan", fontSize = 13.sp, color = SigapTextSecondary)
+            Text("$total", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = SigapText)
+            Text("Laporan", fontSize = 16.sp, color = SigapText)
         }
     }
-}
-
-@Composable
-private fun StatusLegend(items: List<StatusItem>) {
-    val total = items.sumOf { it.count }
+    Spacer(Modifier.height(20.dp))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.forEach { item ->
+        bagian.forEach { (label, jumlah, warna) ->
+            val persen = if (total == 0) 0 else Math.round(jumlah * 100f / total)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).background(item.color, CircleShape))
-                Spacer(Modifier.width(8.dp))
-                Text(item.label, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                Text("${item.count} (${item.count * 100 / total}%)", fontSize = 12.sp, color = SigapTextSecondary)
+                Box(Modifier.size(14.dp).clip(CircleShape).background(warna))
+                Spacer(Modifier.width(10.dp))
+                Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = SigapText, modifier = Modifier.weight(1f))
+                Text("$jumlah ($persen%)", fontSize = 14.sp, color = SigapText)
             }
         }
     }
 }
 
-@Preview(showBackground = true, widthDp = 360, heightDp = 780)
+@Preview(showBackground = true, showSystemUi = true)
 @Composable
-private fun DashboardPreview() {
-    SIGAPTheme { DashboardScreen() }
+private fun DashboardScreenPreview() {
+    SigapTheme { DashboardScreen({}, {}, {}, {}) }
 }

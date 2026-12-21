@@ -14,50 +14,83 @@ import androidx.compose.ui.unit.sp
 import com.kampus.sigap.ui.components.SigapTopBar
 import com.kampus.sigap.ui.theme.*
 
-private val termsSections = listOf(
-    "1. Penggunaan Aplikasi" to "SIGAP digunakan oleh sivitas akademika untuk melaporkan gangguan atau kerusakan sarana dan prasarana di lingkungan kampus.",
-    "2. Akun Pengguna" to "Pengguna wajib mendaftar menggunakan email kampus dan menjaga kerahasiaan kata sandi akunnya.",
-    "3. Isi Laporan" to "Laporan harus benar, jelas, dan disertai foto yang sesuai. Laporan yang tidak sesuai dapat ditolak oleh admin.",
-    "4. Penyalahgunaan" to "Pengguna dilarang membuat laporan palsu atau mengirim konten yang tidak pantas melalui aplikasi.",
-    "5. Perubahan Ketentuan" to "Syarat dan ketentuan dapat diperbarui sewaktu-waktu. Pengguna disarankan memeriksanya secara berkala."
+// Informasi dokumen, sama untuk kedua halaman. Ganti "Universitas XX" dengan nama kampusmu.
+private const val INFO_DOKUMEN =
+    "Pengelola: Universitas XX\nBerlaku mulai: 1 Desember 2026\nVersi dokumen: 1.0"
+
+private val bagianSyarat = listOf(
+    "1. Tentang layanan" to
+            "SIGAP membantu pelaporan, pemantauan, dan penanganan gangguan sarana dan prasarana di lingkungan kampus.",
+    "2. Penggunaan akun" to
+            "Gunakan akun secara bertanggung jawab. Jaga kerahasiaan kredensial dan jangan menggunakan akun milik orang lain.",
+    "3. Ketentuan pelaporan" to
+            "Sampaikan informasi yang benar, jelas, dan relevan. Hindari laporan palsu, konten yang melanggar hukum, " +
+            "serta data pribadi pihak lain yang tidak diperlukan.",
+    "4. Pemantauan laporan" to
+            "Perkembangan laporan dapat dilihat melalui detail laporan dan riwayat penanganan. " +
+            "Lengkapi keterangan agar gangguan lebih mudah ditindaklanjuti.",
+    "5. Perubahan ketentuan" to
+            "Pengelola berhak memperbarui syarat dan ketentuan sewaktu-waktu sesuai kebutuhan layanan. " +
+            "Setiap perubahan akan diinformasikan melalui aplikasi atau media komunikasi resmi.",
+    "6. Pertanyaan dan bantuan" to
+            "Untuk pertanyaan mengenai ketentuan ini, hubungi +12 3456 7890."
 )
 
-private val privacySections = listOf(
-    "1. Data yang Dikumpulkan" to "SIGAP mengumpulkan nama, jenis pengguna, NIM/NIP/ID pegawai, email kampus, serta isi laporan yang meliputi foto dan lokasi kerusakan.",
-    "2. Penggunaan Data" to "Data digunakan untuk memproses laporan, mengirim notifikasi perkembangan, dan meningkatkan kualitas layanan.",
-    "3. Foto dan Kamera" to "Kamera hanya digunakan untuk mengambil foto kerusakan yang kamu laporkan.",
-    "4. Keamanan Data" to "Kami berupaya menjaga keamanan data pengguna dan hanya membagikannya kepada pihak yang berwenang menangani laporan."
+private val bagianPrivasi = listOf(
+    "1. Ruang lingkup" to
+            "Rancangan kebijakan ini membahas penggunaan data dalam layanan pelaporan gangguan sarana dan prasarana SIGAP.",
+    "2. Informasi dalam laporan" to
+            "Laporan dapat memuat uraian gangguan, foto, dan lokasi sarana atau prasarana. " +
+            "Hindari menyertakan data pribadi yang tidak diperlukan.",
+    "3. Tujuan penggunaan data" to
+            "Data laporan digunakan untuk menerima, memverifikasi, menangani, dan memantau laporan gangguan.",
+    "4. Akses dan pengungkapan" to
+            "Data pengguna hanya dapat diakses oleh pihak yang memiliki kewenangan sesuai tugasnya. " +
+            "Informasi laporan dapat diteruskan kepada petugas teknis atau vendor yang bertanggung jawab " +
+            "untuk keperluan penanganan kerusakan.",
+    "5. Penyimpanan dan keamanan" to
+            "SIGAP menerapkan langkah-langkah pengamanan untuk melindungi data pengguna dari akses, perubahan, " +
+            "pengungkapan, atau penyalahgunaan yang tidak sah. Data disimpan selama diperlukan untuk mendukung " +
+            "operasional layanan dan memenuhi ketentuan yang berlaku.",
+    "6. Perubahan Kebijakan" to
+            "Kebijakan privasi dapat diperbarui sewaktu-waktu. Pengguna disarankan untuk memeriksa halaman ini " +
+            "secara berkala agar mengetahui perubahan yang berlaku."
 )
 
 @Composable
 fun TermsScreen(onBack: () -> Unit) {
-    LegalContent("Syarat & Ketentuan", termsSections, onBack)
+    IsiDokumen("Syarat & Ketentuan", bagianSyarat, onBack)
 }
 
 @Composable
 fun PrivacyScreen(onBack: () -> Unit) {
-    LegalContent("Kebijakan Privasi", privacySections, onBack)
+    IsiDokumen("Kebijakan Privasi", bagianPrivasi, onBack)
 }
 
 @Composable
-private fun LegalContent(title: String, sections: List<Pair<String, String>>, onBack: () -> Unit) {
-    Scaffold(containerColor = SigapBackground, topBar = { SigapTopBar(title, onBack) }) { padding ->
+private fun IsiDokumen(judul: String, bagian: List<Pair<String, String>>, onBack: () -> Unit) {
+    Scaffold(containerColor = SigapBackground, topBar = { SigapTopBar(judul, onBack) }) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            sections.forEach { (heading, body) ->
-                Column {
-                    Text(heading, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = SigapText)
-                    Spacer(Modifier.height(6.dp))
-                    Text(body, fontSize = 15.sp, color = SigapTextMuted, lineHeight = 23.sp)
-                }
-            }
+            BagianDokumen("Informasi dokumen", INFO_DOKUMEN)
+            bagian.forEach { (judulBagian, isi) -> BagianDokumen(judulBagian, isi) }
+            Spacer(Modifier.height(12.dp))
         }
+    }
+}
+
+@Composable
+private fun BagianDokumen(judul: String, isi: String) {
+    Column {
+        Text(judul, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = SigapText)
+        Spacer(Modifier.height(6.dp))
+        Text(isi, fontSize = 15.sp, color = SigapTextMuted, lineHeight = 23.sp)
     }
 }
 

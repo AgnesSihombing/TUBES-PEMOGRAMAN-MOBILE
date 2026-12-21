@@ -1,6 +1,5 @@
 package com.kampus.sigap.ui.screens.auth
 
-
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
@@ -15,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,15 +28,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.firebase.auth.FirebaseAuth
 import com.kampus.sigap.ui.components.SigapOutlinedButton
 import com.kampus.sigap.ui.components.SigapPrimaryButton
 import com.kampus.sigap.ui.components.SigapTopBar
 import com.kampus.sigap.ui.theme.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 @Composable
-fun EmailVerificationScreen(onBack: () -> Unit, onFinished: () -> Unit) {
+fun EmailVerificationScreen(
+    onBack: () -> Unit,
+    onFinished: () -> Unit
+) {
     val context = LocalContext.current
+    val email = remember { runCatching { FirebaseAuth.getInstance().currentUser?.email }.getOrNull().orEmpty() }
     var seconds by remember { mutableIntStateOf(30) }
     var restart by remember { mutableIntStateOf(0) }
 
@@ -45,6 +52,23 @@ fun EmailVerificationScreen(onBack: () -> Unit, onFinished: () -> Unit) {
         while (seconds > 0) {
             delay(1000)
             seconds -= 1
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(3000)
+            val user = FirebaseAuth.getInstance().currentUser ?: break
+            val sudahVerifikasi = suspendCancellableCoroutine<Boolean> { lanjut ->
+                user.reload().addOnCompleteListener {
+                    lanjut.resume(FirebaseAuth.getInstance().currentUser?.isEmailVerified == true)
+                }
+            }
+            if (sudahVerifikasi) {
+                Toast.makeText(context, "Email berhasil diverifikasi. Silakan masuk.", Toast.LENGTH_LONG).show()
+                onFinished()
+                break
+            }
         }
     }
 
@@ -67,19 +91,26 @@ fun EmailVerificationScreen(onBack: () -> Unit, onFinished: () -> Unit) {
             Text("Verifikasi Email", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = SigapText)
             Spacer(Modifier.height(12.dp))
             Text(
-                "Email verifikasi telah dikirim ke alamat email kampus yang Anda daftarkan.",
+                if (email.isNotBlank()) "Email verifikasi telah dikirim ke $email."
+                else "Email verifikasi telah dikirim ke alamat email yang Anda daftarkan.",
                 fontSize = 16.sp,
                 color = SigapTextMuted,
                 textAlign = TextAlign.Center,
                 lineHeight = 24.sp
             )
             Spacer(Modifier.height(24.dp))
-            VerificationStep("1", "Buka email kampus Anda", "Periksa kotak masuk email kampus.")
+            VerificationStep("1", "Buka email Anda", "Periksa kotak masuk email (juga folder Spam).")
             Spacer(Modifier.height(16.dp))
             VerificationStep(
                 "2",
                 "Klik tautan verifikasi",
                 "Buka email dari SIGAP, lalu klik tautan verifikasi untuk mengaktifkan akun."
+            )
+            Spacer(Modifier.height(16.dp))
+            VerificationStep(
+                "3",
+                "Kembali ke SIGAP",
+                "Setelah tautan diklik, Anda otomatis diarahkan ke halaman Masuk."
             )
             Spacer(Modifier.height(24.dp))
             Row(
@@ -104,6 +135,16 @@ fun EmailVerificationScreen(onBack: () -> Unit, onFinished: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(24.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = SigapPrimary
+                )
+                Spacer(Modifier.width(10.dp))
+                Text("Menunggu verifikasi...", fontSize = 14.sp, color = SigapTextMuted)
+            }
+            Spacer(Modifier.height(20.dp))
             SigapPrimaryButton(
                 "Buka Email",
                 {
@@ -123,20 +164,31 @@ fun EmailVerificationScreen(onBack: () -> Unit, onFinished: () -> Unit) {
             SigapOutlinedButton(
                 text = if (seconds > 0) "Kirim Ulang Email (${seconds}s)" else "Kirim Ulang Email",
                 onClick = {
-                    restart += 1
-                    Toast.makeText(context, "Email verifikasi dikirim ulang", Toast.LENGTH_SHORT).show()
+                    val user = FirebaseAuth.getInstance().currentUser
+                    if (user == null) {
+                        Toast.makeText(context, "Sesi habis. Silakan masuk kembali.", Toast.LENGTH_SHORT).show()
+                        onBack()
+                    } else {
+                        user.sendEmailVerification()
+                            .addOnSuccessListener {
+                                restart += 1
+                                Toast.makeText(context, "Email verifikasi dikirim ulang", Toast.LENGTH_SHORT).show()
+                            }
+                            .addOnFailureListener {
+                                Toast.makeText(context, "Gagal mengirim. Coba lagi nanti.", Toast.LENGTH_SHORT).show()
+                            }
+                    }
                 },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = seconds == 0
             )
             Spacer(Modifier.height(24.dp))
             Text(
-                "Setelah verifikasi berhasil, kembali ke SIGAP untuk masuk ke akun Anda.",
-                fontSize = 13.sp,
-                color = SigapTextMuted,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp,
-                modifier = Modifier.clickable(onClick = onFinished)
+                "Kembali ke halaman Masuk",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = SigapPrimary,
+                modifier = Modifier.clickable(onClick = onBack)
             )
             Spacer(Modifier.height(24.dp))
         }

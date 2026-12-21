@@ -67,6 +67,13 @@ fun SigapDropdown(
             )
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (options.isEmpty()) {
+                DropdownMenuItem(
+                    text = { Text("Belum ada pilihan", color = SigapTextMuted) },
+                    onClick = { expanded = false },
+                    enabled = false
+                )
+            }
             options.forEach { option ->
                 DropdownMenuItem(
                     text = { Text(option) },

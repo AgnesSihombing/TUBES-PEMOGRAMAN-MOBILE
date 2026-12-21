@@ -1,9 +1,8 @@
 package com.kampus.sigap.ui.screens.report
 
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -15,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -39,34 +41,65 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kampus.sigap.model.DummyData
+import com.kampus.sigap.model.UserData
+import com.sigap.mobile.data.LocationData
 import com.kampus.sigap.model.Report
 import com.kampus.sigap.model.ReportStatus
 import com.kampus.sigap.ui.components.*
 import com.kampus.sigap.ui.theme.*
+import com.sigap.mobile.data.uriKeBase64
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+const val MAKS_FOTO = 3
+const val KATEGORI_LAIN = "Lainnya"
+const val LOKASI_LAIN = "Lokasi lain (di luar fakultas)"
+
 @Composable
 fun CreateReportScreen(onBack: () -> Unit, onSubmitted: (String) -> Unit) {
     var step by rememberSaveable { mutableIntStateOf(0) }
-    var photoUri by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val photoUris = remember { mutableStateListOf<Uri>() }
     var category by rememberSaveable { mutableStateOf("") }
+    var kategoriLain by rememberSaveable { mutableStateOf("") }
     var title by rememberSaveable { mutableStateOf("") }
+    var faculty by rememberSaveable { mutableStateOf("") }
     var building by rememberSaveable { mutableStateOf("") }
     var floor by rememberSaveable { mutableStateOf("") }
     var room by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
+    var showCamera by rememberSaveable { mutableStateOf(false) }
+    var mengirim by remember { mutableStateOf(false) }
+
+    if (showCamera) {
+        CameraScreen(
+            onBack = { showCamera = false },
+            onPhotoTaken = { uri ->
+                if (photoUris.size < MAKS_FOTO) photoUris.add(uri)
+                showCamera = false
+            }
+        )
+        return
+    }
 
     BackHandler(enabled = step > 0) { step -= 1 }
 
+    val kategoriAkhir = if (category == KATEGORI_LAIN) kategoriLain.trim() else category
     val canNext = when (step) {
-        0 -> photoUri != null && category.isNotBlank() && title.isNotBlank()
-        1 -> building.isNotBlank() && floor.isNotBlank() && room.isNotBlank()
+        0 -> photoUris.isNotEmpty() && kategoriAkhir.isNotBlank() && title.isNotBlank()
+        1 -> if (faculty == LOKASI_LAIN) building.isNotBlank()
+        else faculty.isNotBlank() && building.isNotBlank() && floor.isNotBlank() && room.isNotBlank()
         else -> true
     }
-    val priority = DummyData.priorityFor(category)
+    val context = LocalContext.current
+    val fakultasDipilih = LocationData.fakultasSiap().firstOrNull { it.nama == faculty }
+    val gedungDipilih = fakultasDipilih?.let { f -> LocationData.gedungSiap(f.id).firstOrNull { it.nama == building } }
+    val lantaiDipilih = floor.removePrefix("Lantai ").toIntOrNull()
+    val ruanganDipilih = if (gedungDipilih != null && lantaiDipilih != null)
+        LocationData.ruanganDi(gedungDipilih.id, lantaiDipilih).firstOrNull { it.nama == room } else null
+    val lokasiLengkap = if (fakultasDipilih != null && gedungDipilih != null && lantaiDipilih != null && ruanganDipilih != null)
+        LocationData.teksLokasi(fakultasDipilih, gedungDipilih, lantaiDipilih, ruanganDipilih)
+    else listOf(building.trim(), room.trim()).filter { it.isNotBlank() }.joinToString(", ")
 
     Scaffold(
         containerColor = SigapBackground,
@@ -91,27 +124,38 @@ fun CreateReportScreen(onBack: () -> Unit, onSubmitted: (String) -> Unit) {
                         if (step < 2) {
                             step += 1
                         } else {
-                            val date = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
-                            val number = "LP-$date-" + (DummyData.reports.size + 1).toString().padStart(3, '0')
-                            DummyData.addReport(
+                            val number = "LP-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.getDefault()).format(Date())
+                            mengirim = true
+                            UserData.addReport(
                                 Report(
                                     id = number,
                                     title = title.trim(),
-                                    building = building,
+                                    building = building.trim(),
                                     floor = floor,
-                                    room = room,
-                                    category = category,
-                                    priority = priority,
+                                    room = room.trim(),
+                                    lokasiLengkap = lokasiLengkap,
+                                    category = kategoriAkhir,
                                     description = note.ifBlank { "Tidak ada keterangan tambahan." },
                                     status = ReportStatus.Waiting,
-                                    photoUris = listOfNotNull(photoUri)
+                                    photoUris = photoUris.toList(),
+                                    fotoList = photoUris.mapNotNull { uriKeBase64(context, it) }
                                 )
-                            )
-                            onSubmitted(number)
+                            ) { berhasil ->
+                                mengirim = false
+                                if (berhasil) {
+                                    onSubmitted(number)
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Gagal mengirim laporan. Cek koneksi internet lalu coba lagi.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
                         }
                     },
                     modifier = Modifier.weight(1f),
-                    enabled = canNext
+                    enabled = canNext && !mengirim
                 )
             }
         }
@@ -133,28 +177,35 @@ fun CreateReportScreen(onBack: () -> Unit, onSubmitted: (String) -> Unit) {
             ) { current ->
                 when (current) {
                     0 -> StepData(
-                        photoUri = photoUri,
-                        onPhotoPicked = { photoUri = it },
+                        photoUris = photoUris,
+                        onOpenCamera = { showCamera = true },
+                        onHapusFoto = { photoUris.removeAt(it) },
                         category = category,
                         onCategory = { category = it },
+                        kategoriLain = kategoriLain,
+                        onKategoriLain = { kategoriLain = it },
                         title = title,
                         onTitle = { title = it }
                     )
                     1 -> StepLocation(
+                        faculty = faculty,
                         building = building,
                         floor = floor,
                         room = room,
                         note = note,
-                        onBuilding = { building = it; room = "" },
+                        onFaculty = { faculty = it; building = ""; floor = ""; room = "" },
+                        onBuilding = { building = it; if (faculty != LOKASI_LAIN) { floor = ""; room = "" } },
                         onFloor = { floor = it; room = "" },
                         onRoom = { room = it },
                         onNote = { note = it }
                     )
-                    else -> StepConfirm(category, title, building, floor, room, note, priority)
+                    else -> StepConfirm(kategoriAkhir, title, lokasiLengkap, note)
                 }
             }
         }
     }
+
+    SigapLoadingDialog(tampil = mengirim, judul = "Mengirim laporan...")
 }
 
 @Composable
@@ -229,56 +280,79 @@ private fun FieldLabel(text: String, required: Boolean = false) {
 
 @Composable
 private fun StepData(
-    photoUri: Uri?,
-    onPhotoPicked: (Uri) -> Unit,
+    photoUris: List<Uri>,
+    onOpenCamera: () -> Unit,
+    onHapusFoto: (Int) -> Unit,
     category: String,
     onCategory: (String) -> Unit,
+    kategoriLain: String,
+    onKategoriLain: (String) -> Unit,
     title: String,
     onTitle: (String) -> Unit
 ) {
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) onPhotoPicked(uri)
-    }
-    val bitmap = rememberUriBitmap(photoUri)
     val shape = RoundedCornerShape(16.dp)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         FieldLabel("Foto Kerusakan", required = true)
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(170.dp)
-                .clip(shape)
-                .background(Color(0xFFEFF5F5))
-                .border(1.dp, SigapBorder, shape)
-                .clickable { launcher.launch("image/*") },
-            contentAlignment = Alignment.Center
+        Text(
+            "Maksimal $MAKS_FOTO foto. Ketuk tanda silang untuk menghapus.",
+            fontSize = 13.sp, color = SigapTextMuted
+        )
+        Spacer(Modifier.height(10.dp))
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (bitmap != null) {
-                Image(bitmap, "Foto kerusakan", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Text(
-                    "Ketuk untuk mengganti",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(8.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x99000000))
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Outlined.PhotoCamera, null, tint = SigapPrimaryDark, modifier = Modifier.size(40.dp))
-                    Spacer(Modifier.height(8.dp))
-                    Text("Tambah Foto", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = SigapText)
-                    Text("(Pilih dari galeri atau ambil foto)", fontSize = 13.sp, color = SigapTextMuted)
+            photoUris.forEachIndexed { indeks, uri ->
+                val bitmap = rememberUriBitmap(uri)
+                Box(Modifier.size(width = 150.dp, height = 120.dp).clip(shape).background(Color(0xFFEFF5F5))) {
+                    if (bitmap != null) {
+                        Image(bitmap, "Foto ${indeks + 1}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
+                    Box(
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x99000000))
+                            .clickable { onHapusFoto(indeks) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Filled.Close, "Hapus foto", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+            if (photoUris.size < MAKS_FOTO) {
+                Box(
+                    Modifier
+                        .size(width = 150.dp, height = 120.dp)
+                        .clip(shape)
+                        .background(Color(0xFFEFF5F5))
+                        .border(1.dp, SigapBorder, shape)
+                        .clickable(onClick = onOpenCamera),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Outlined.PhotoCamera, null, tint = SigapPrimaryDark, modifier = Modifier.size(32.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Text("Tambah Foto", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = SigapText)
+                        Text("${photoUris.size}/$MAKS_FOTO", fontSize = 12.sp, color = SigapTextMuted)
+                    }
                 }
             }
         }
         Spacer(Modifier.height(20.dp))
         FieldLabel("Kategori", required = true)
-        SigapDropdown(category, DummyData.categories, onCategory, "Pilih kategori")
+        SigapDropdown(category, UserData.categories, onCategory, "Pilih kategori")
+        if (category == KATEGORI_LAIN) {
+            Spacer(Modifier.height(10.dp))
+            SigapTextField(
+                kategoriLain, { onKategoriLain(it.take(30)) },
+                "Tulis kategori kerusakan, contoh: Pintu",
+                errorText = if (kategoriLain.isBlank()) "Kategori wajib diisi" else null
+            )
+        }
         Spacer(Modifier.height(20.dp))
         FieldLabel("Judul Laporan", required = true)
         SigapTextField(title, onTitle, "Contoh: AC tidak dingin")
@@ -288,29 +362,71 @@ private fun StepData(
 
 @Composable
 private fun StepLocation(
+    faculty: String,
     building: String,
     floor: String,
     room: String,
     note: String,
+    onFaculty: (String) -> Unit,
     onBuilding: (String) -> Unit,
     onFloor: (String) -> Unit,
     onRoom: (String) -> Unit,
     onNote: (String) -> Unit
 ) {
+    val daftarFakultas = LocationData.fakultasSiap()
+    val fakultas = daftarFakultas.firstOrNull { it.nama == faculty }
+    val daftarGedung = fakultas?.let { LocationData.gedungSiap(it.id) }.orEmpty()
+    val gedung = daftarGedung.firstOrNull { it.nama == building }
+    val daftarLantai = gedung?.let { LocationData.lantaiSiap(it.id) }.orEmpty()
+    val lantai = floor.removePrefix("Lantai ").toIntOrNull()
+    val daftarRuangan = if (gedung != null && lantai != null) LocationData.ruanganDi(gedung.id, lantai) else emptyList()
+
+    val lokasiLain = faculty == LOKASI_LAIN
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         FieldLabel("Lokasi", required = true)
+        Text("Fakultas / Area", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
+        Spacer(Modifier.height(6.dp))
+        SigapDropdown(faculty, daftarFakultas.map { it.nama } + LOKASI_LAIN, onFaculty, "Pilih fakultas atau area")
+        Spacer(Modifier.height(14.dp))
+        if (lokasiLain) {
+            Text("Nama Tempat *", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
+            Spacer(Modifier.height(6.dp))
+            SigapTextField(building, { onBuilding(it.take(60)) }, "Contoh: Lapangan, Masjid kampus, Halte Linus")
+            Spacer(Modifier.height(14.dp))
+            Text("Detail Lantai / Ruang (Opsional)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
+            Spacer(Modifier.height(6.dp))
+            SigapTextField(room, { onRoom(it.take(60)) }, "Contoh: Lantai 2, toilet pria")
+            Spacer(Modifier.height(14.dp))
+            Text("Keterangan (Opsional)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
+            Spacer(Modifier.height(6.dp))
+            SigapTextField(note, onNote, "Contoh: dekat pintu masuk utama")
+            Spacer(Modifier.height(16.dp))
+            return@Column
+        }
+
         Text("Gedung", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
         Spacer(Modifier.height(6.dp))
-        SigapDropdown(building, DummyData.buildings, onBuilding, "Pilih gedung")
+        SigapDropdown(building, daftarGedung.map { it.nama }, onBuilding, if (fakultas == null) "Pilih fakultas dulu" else "Pilih gedung")
         Spacer(Modifier.height(14.dp))
-        Text("Lantai", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
-        Spacer(Modifier.height(6.dp))
-        SigapDropdown(floor, DummyData.floors, onFloor, "Pilih lantai")
-        Spacer(Modifier.height(14.dp))
-        Text("Ruangan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
-        Spacer(Modifier.height(6.dp))
-        SigapDropdown(room, DummyData.roomsFor(building, floor), onRoom, "Pilih ruangan")
-        Spacer(Modifier.height(14.dp))
+        LaunchedEffect(gedung?.id, daftarLantai.size) {
+            if (gedung != null && daftarLantai.size == 1 && floor.isBlank()) onFloor("Lantai ${daftarLantai[0]}")
+        }
+        LaunchedEffect(gedung?.id, lantai, daftarRuangan.size) {
+            if (daftarRuangan.size == 1 && room.isBlank()) onRoom(daftarRuangan[0].nama)
+        }
+        if (gedung == null || daftarLantai.size > 1) {
+            Text("Lantai", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
+            Spacer(Modifier.height(6.dp))
+            SigapDropdown(floor, daftarLantai.map { "Lantai $it" }, onFloor, if (gedung == null) "Pilih gedung dulu" else "Pilih lantai")
+            Spacer(Modifier.height(14.dp))
+        }
+        if (gedung == null || daftarRuangan.size != 1) {
+            Text("Ruangan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
+            Spacer(Modifier.height(6.dp))
+            SigapDropdown(room, daftarRuangan.map { it.nama }, onRoom, if (lantai == null) "Pilih lantai dulu" else "Pilih ruangan")
+            Spacer(Modifier.height(14.dp))
+        }
         Text("Keterangan (Opsional)", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = SigapText)
         Spacer(Modifier.height(6.dp))
         SigapTextField(note, onNote, "Contoh: sisi kiri ruang, dekat jendela")
@@ -322,11 +438,8 @@ private fun StepLocation(
 private fun StepConfirm(
     category: String,
     title: String,
-    building: String,
-    floor: String,
-    room: String,
-    note: String,
-    priority: String
+    lokasi: String,
+    note: String
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Text("Konfirmasi Laporan", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = SigapText)
@@ -341,10 +454,9 @@ private fun StepConfirm(
                 ConfirmRow(Icons.Outlined.Category, "Kategori") { ConfirmValue(category) }
                 ConfirmRow(Icons.Outlined.EditNote, "Judul") { ConfirmValue(title) }
                 ConfirmRow(Icons.Outlined.LocationOn, "Lokasi") {
-                    ConfirmValue("$building, $floor, $room")
+                    ConfirmValue(lokasi)
                     if (note.isNotBlank()) ConfirmValue("Keterangan: $note")
                 }
-                ConfirmRow(Icons.Outlined.Flag, "Prioritas") { PriorityChip(priority) }
             }
         }
     }
