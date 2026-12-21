@@ -56,7 +56,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
-import com.kampus.sigap.R
+import com.sigap.mobile.R
+
 import com.kampus.sigap.ui.components.SigapPrimaryButton
 import com.kampus.sigap.ui.components.SigapTopBar
 import com.kampus.sigap.ui.theme.*
@@ -118,8 +119,16 @@ fun CameraScreen(onBack: () -> Unit, onPhotoTaken: (Uri) -> Unit) {
         }
     }
 
-    LaunchedEffect(flashOn) {
-        imageCapture?.flashMode = if (flashOn) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+    // Kilat: lampu kamera menyala terus selama tombol kilat aktif (seperti senter)
+    LaunchedEffect(flashOn, camera) {
+        val kamera = camera ?: return@LaunchedEffect
+        if (flashOn && !kamera.cameraInfo.hasFlashUnit()) {
+            // Kamera depan biasanya tidak punya lampu kilat
+            Toast.makeText(context, "Kamera ini tidak memiliki lampu kilat", Toast.LENGTH_SHORT).show()
+            flashOn = false
+            return@LaunchedEffect
+        }
+        kamera.cameraControl.enableTorch(flashOn)
     }
 
     LaunchedEffect(zoomed, camera) {

@@ -1,7 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Izin kamera untuk memotret kerusakan -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Izin menampilkan pemberitahuan di bilah atas HP (Android 13 ke atas) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Kamera tidak wajib, supaya aplikasi tetap bisa dipasang di HP tanpa kamera -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
     <application
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

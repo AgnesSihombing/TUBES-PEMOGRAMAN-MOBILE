@@ -5,7 +5,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// Color scheme: komponen Material 3 otomatis memakai warna ini
 private val LightColors = lightColorScheme(
     primary = SigapTeal,
     onPrimary = Color.White,
@@ -13,10 +12,19 @@ private val LightColors = lightColorScheme(
     background = SigapBackground,
     surface = Color.White,
     outline = SigapBorder,
-    error = StatusDitolakFg
+    error = StatusDitolakFg,
+    surfaceTint = Color.Transparent,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color.White,
+    surfaceContainer = Color.White,
+    surfaceContainerHigh = Color.White,
+    surfaceContainerHighest = Color(0xFFEFF4F4),
+    surfaceVariant = Color(0xFFEFF4F4),
+    secondaryContainer = SigapTealLight,
+    onSurface = Color(0xFF1F2937),
+    onSurfaceVariant = Color(0xFF6B7280)
 )
 
-// Pembungkus seluruh aplikasi agar semua layar memakai tema yang sama
 @Composable
 fun SIGAPTheme(content: @Composable () -> Unit) {
     MaterialTheme(

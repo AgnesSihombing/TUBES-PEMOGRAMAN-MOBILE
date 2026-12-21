@@ -18,8 +18,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kampus.sigap.model.DummyData
 import com.kampus.sigap.model.Report
+import com.kampus.sigap.model.ReportStatus
 import com.kampus.sigap.ui.theme.*
 
 @Composable
@@ -52,7 +52,20 @@ fun ReportCard(report: Report, onClick: () -> Unit, modifier: Modifier = Modifie
 private fun ReportCardPreview() {
     SigapTheme {
         Column(Modifier.padding(16.dp)) {
-            ReportCard(DummyData.reports.first(), {})
+            // Contoh data khusus preview, tidak masuk ke aplikasi
+            ReportCard(
+                Report(
+                    id = "LP-PREVIEW",
+                    title = "Contoh laporan",
+                    building = "Gedung A",
+                    floor = "Lantai 1",
+                    room = "Ruang A101",
+                    category = "AC",
+                    description = "Hanya untuk preview",
+                    status = ReportStatus.Waiting
+                ),
+                {}
+            )
         }
     }
 }

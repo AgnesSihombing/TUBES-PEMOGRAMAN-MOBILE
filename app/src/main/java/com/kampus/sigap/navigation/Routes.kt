@@ -15,7 +15,6 @@ object Routes {
     const val Home = "home"
     const val MyReports = "my_reports"
     const val ReportDetail = "report_detail/{$ARG_REPORT_ID}"
-    const val ReportHistory = "report_history/{$ARG_REPORT_ID}"
     const val Feedback = "feedback/{$ARG_REPORT_ID}"
     const val CreateReport = "create_report"
     const val ReportSuccess = "report_success/{$ARG_REPORT_NUMBER}"
@@ -25,9 +24,14 @@ object Routes {
     const val About = "about"
     const val Terms = "terms"
     const val Privacy = "privacy"
+    const val EditReport = "edit_report/{$ARG_REPORT_ID}"
+    const val Suggestion = "suggestion"
+    const val SuggestionSent = "suggestion_sent"
+    const val MySuggestions = "my_suggestions"
+    const val ChangeEmail = "change_email"
 
     fun reportDetail(id: String) = "report_detail/$id"
-    fun reportHistory(id: String) = "report_history/$id"
     fun feedback(id: String) = "feedback/$id"
     fun reportSuccess(number: String) = "report_success/$number"
+    fun editReport(id: String) = "edit_report/$id"
 }

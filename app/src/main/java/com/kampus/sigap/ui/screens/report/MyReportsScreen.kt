@@ -13,7 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.kampus.sigap.model.DummyData
+import com.kampus.sigap.model.UserData
 import com.kampus.sigap.model.ReportStatus
 import com.kampus.sigap.ui.components.*
 import com.kampus.sigap.ui.theme.*
@@ -23,7 +23,8 @@ private enum class ReportFilter(val label: String, val statuses: Set<ReportStatu
     Waiting("Menunggu", setOf(ReportStatus.Waiting)),
     Processed("Diproses", setOf(ReportStatus.Processed, ReportStatus.InProgress)),
     Done("Selesai", setOf(ReportStatus.Done)),
-    Rejected("Ditolak", setOf(ReportStatus.Rejected))
+    Rejected("Ditolak", setOf(ReportStatus.Rejected)),
+    Cancelled("Dibatalkan", setOf(ReportStatus.Cancelled))
 }
 
 @Composable
@@ -34,7 +35,7 @@ fun MyReportsScreen(
     onAddClick: () -> Unit
 ) {
     var filter by rememberSaveable { mutableStateOf(ReportFilter.All) }
-    val reports = DummyData.reports.filter { filter.statuses == null || it.status in filter.statuses!! }
+    val reports = UserData.reports.filter { filter.statuses == null || it.status in filter.statuses!! }
 
     Scaffold(
         containerColor = SigapBackground,

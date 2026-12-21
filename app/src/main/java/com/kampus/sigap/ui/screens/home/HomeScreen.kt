@@ -27,8 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kampus.sigap.R
-import com.kampus.sigap.model.DummyData
+import com.sigap.mobile.R
+import com.kampus.sigap.model.UserData
 import com.kampus.sigap.model.Report
 import com.kampus.sigap.model.ReportStatus
 import com.kampus.sigap.ui.components.BottomTab
@@ -36,6 +36,13 @@ import com.kampus.sigap.ui.components.ReportCard
 import com.kampus.sigap.ui.components.SigapBottomBar
 import com.kampus.sigap.ui.components.SigapPrimaryButton
 import com.kampus.sigap.ui.theme.*
+import com.sigap.mobile.data.rememberBase64Bitmap
+
+// "Agnes Sihombing" menjadi "AS"
+private fun inisialNama(nama: String): String =
+    nama.trim().split(" ").filter { it.isNotBlank() }.take(2)
+        .joinToString("") { it.first().uppercase() }
+        .ifEmpty { "?" }
 
 private data class StatItem(
     val label: String,
@@ -51,7 +58,7 @@ fun HomeScreen(
     onAddClick: () -> Unit,
     onReportClick: (String) -> Unit
 ) {
-    val reports = DummyData.reports
+    val reports = UserData.reports
 
     Scaffold(
         containerColor = SigapBackground,
@@ -78,22 +85,39 @@ fun HomeScreen(
                         Column(Modifier.weight(1f)) {
                             Text("Halo,", color = Color.White, fontSize = 18.sp)
                             Text(
-                                "${DummyData.userName} \uD83D\uDC4B",
+                                "${UserData.userName} \uD83D\uDC4B",
                                 color = Color.White,
                                 fontSize = 22.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         }
-                        Image(
-                            painter = painterResource(R.drawable.img_avatar),
-                            contentDescription = "Foto profil",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
+                        // Foto profil dari Firestore. Kalau belum ada, tampilkan inisial nama.
+                        val fotoProfil = rememberBase64Bitmap(UserData.fotoProfil)
+                        Box(
+                            Modifier
                                 .size(56.dp)
                                 .clip(CircleShape)
+                                .background(Color.White)
                                 .border(2.dp, Color.White.copy(alpha = 0.6f), CircleShape)
-                                .clickable { onTabClick(BottomTab.Profile) }
-                        )
+                                .clickable { onTabClick(BottomTab.Profile) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (fotoProfil != null) {
+                                Image(
+                                    bitmap = fotoProfil,
+                                    contentDescription = "Foto profil",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                Text(
+                                    inisialNama(UserData.userName),
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SigapPrimaryDark
+                                )
+                            }
+                        }
                     }
                     Spacer(Modifier.height(20.dp))
                     StatsCard(reports)

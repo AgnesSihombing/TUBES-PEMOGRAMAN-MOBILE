@@ -2,56 +2,72 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function login() {
-      return request.auth != null;
+    function login() { return request.auth != null; }
+    function admin() { return login() && request.auth.token.email == 'admin@sigap.com'; }
+    function hanyaUbah(kolom) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(kolom);
     }
 
-    function admin() {
-      return login()
-        && exists(/databases/$(database)/documents/pengguna/$(request.auth.uid))
-        && get(/databases/$(database)/documents/pengguna/$(request.auth.uid)).data.peran == 'Admin';
-    }
-
-    match /pengguna/{uid} {
-      allow read: if login() && (request.auth.uid == uid || admin());
-
-      allow create: if login()
-        && request.auth.uid == uid
-        && request.resource.data.id == uid
-        && request.resource.data.peran in ['Mahasiswa', 'Dosen', 'Staff']
-        && request.resource.data.aktif == true;
-
-      allow update: if login() && (
-        (request.auth.uid == uid
-          && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['nama', 'nomorId', 'fotoId', 'terakhirMasuk']))
-        || admin()
-      );
-
+    match /users/{uid} {
+      allow read: if admin() || (login() && request.auth.uid == uid);
+      allow create: if admin()
+        || (login() && request.auth.uid == uid
+            && (!('aktif' in request.resource.data) || request.resource.data.aktif == true));
+      allow update: if admin()
+        || (login() && request.auth.uid == uid
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['aktif']));
       allow delete: if admin();
     }
 
     match /laporan/{id} {
-      allow read: if login() && (resource.data.idPelapor == request.auth.uid || admin());
-
-      allow create: if login()
-        && request.resource.data.idPelapor == request.auth.uid
-        && request.resource.data.status == 'MenungguVerifikasi';
-
-      allow update: if admin();
+      allow read: if admin() || (login() && resource.data.idPelapor == request.auth.uid);
+      allow create: if login() && request.resource.data.idPelapor == request.auth.uid;
+      allow update: if admin()
+        || (login() && resource.data.idPelapor == request.auth.uid && (
+              (resource.data.status == 'MenungguVerifikasi'
+                && hanyaUbah(['judul', 'kategori', 'lokasi', 'deskripsi', 'fotoBase64', 'fotoList']))
+           || (resource.data.status == 'MenungguVerifikasi'
+                && request.resource.data.status == 'Dibatalkan'
+                && hanyaUbah(['status', 'waktuDibatalkan', 'riwayat']))
+           || (resource.data.status == 'Selesai'
+                && hanyaUbah(['rating', 'komentarFeedback']))
+           ));
       allow delete: if admin();
     }
 
-    match /foto/{id} {
+    match /notifikasi/{id} {
+      allow read: if admin()
+        || (login() && (resource.data.idPenerima == request.auth.uid || resource.data.idPenerima == 'semua'));
+      allow create: if admin() || (login() && request.resource.data.idPenerima == request.auth.uid);
+      allow update, delete: if admin();
+    }
+
+    match /faq/{id} {
       allow read: if login();
+      allow write: if admin();
+    }
 
-      allow create: if login()
-        && request.resource.data.pemilik == request.auth.uid
-        && request.resource.data.data is string
-        && request.resource.data.data.size() < 950000;
+    match /kritikSaran/{id} {
+      allow create: if login() && request.resource.data.idPengirim == request.auth.uid;
+      allow read: if admin() || (login() && resource.data.idPengirim == request.auth.uid);
+      allow update, delete: if admin();
+    }
 
-      allow update: if false;
-      allow delete: if login() && (resource.data.pemilik == request.auth.uid || admin());
+    match /fakultas/{id} {
+      allow read: if login();
+      allow write: if admin();
+    }
+    match /gedung/{id} {
+      allow read: if login();
+      allow write: if admin();
+    }
+    match /ruangan/{id} {
+      allow read: if login();
+      allow write: if admin();
+    }
+
+    match /vendor/{id} {
+      allow read, write: if admin();
     }
   }
 }
